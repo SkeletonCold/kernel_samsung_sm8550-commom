@@ -39,6 +39,19 @@ on:
           - auto
           - "on"
           - "off"
+      cfi:
+        description: "CFI (disable only for diagnostics)"
+        required: true
+        default: true
+        type: boolean
+      debug_info:
+        description: "Debug info (none reduces Full LTO memory a lot)"
+        required: true
+        default: full
+        type: choice
+        options:
+          - full
+          - none
       susfs_commit:
         description: "Optional susfs4ksu commit SHA (empty = branch head)"
         required: false
@@ -140,6 +153,18 @@ jobs:
             lto="thin"
           fi
 
+          cfi_input="${{ github.event.inputs.cfi }}"
+          if [ "$cfi_input" = "false" ]; then
+            cfi_mode="off"
+          else
+            cfi_mode="on"
+          fi
+
+          dbg="${{ github.event.inputs.debug_info }}"
+          if [ -z "$dbg" ]; then
+            dbg="full"
+          fi
+
           suki_input="${{ github.event.inputs.enable_sukisu }}"
           if [ "$suki_input" = "false" ]; then
             suki=0
@@ -156,6 +181,8 @@ jobs:
             echo "SUSFS_CHECKOUT_HASH=$susfs_commit"
             echo "ENABLE_KPM=$kpm"
             echo "LTO_MODE=$lto"
+            echo "CFI_MODE=$cfi_mode"
+            echo "DEBUG_INFO_MODE=$dbg"
           } >> "$GITHUB_ENV"
 
           echo "SukiSU-Nova       : $suki"
@@ -164,6 +191,8 @@ jobs:
           echo "SUSFS commit       : ${susfs_commit:-<branch head>}"
           echo "KPM                : $kpm"
           echo "LTO                : $lto"
+          echo "CFI                : $cfi_mode"
+          echo "Debug info         : $dbg"
 
       - name: Build kernel
         timeout-minutes: 300
