@@ -1,0 +1,35 @@
+From: Samsung SM8550 SUSFS integration
+Subject: [PATCH] fs/namespace.c: adapt SUSFS include block to Samsung tree
+
+The upstream susfs4ksu gki-android13-5.15 patch expects the GKI
+fs/namespace.c header layout.  Samsung's kalama tree carries
+<linux/fslog.h> and the CONFIG_KDP_NS block and does not include
+<trace/hooks/blk.h>, so the first hunk of the SUSFS patch does not
+apply.  Insert the same SUSFS blocks at the positions used by the
+Samsung tree instead.
+
+--- a/fs/namespace.c
++++ b/fs/namespace.c
+@@ -27,5 +27,8 @@
+ #include <linux/shmem_fs.h>
+ #include <linux/mnt_idmapping.h>
++#ifdef CONFIG_KSU_SUSFS
++#include <linux/susfs_def.h>
++#endif // #ifdef CONFIG_KSU_SUSFS
+ #include <linux/fslog.h>
+ #ifdef CONFIG_KDP_NS
+ #include <linux/kdp.h>
+@@ -36,6 +39,13 @@
+ #include "pnode.h"
+ #include "internal.h"
+ 
++#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++extern bool susfs_is_current_ksu_domain(void);
++extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
++
++#define CL_COPY_MNT_NS BIT(25) /* used by copy_mnt_ns() */
++#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
++
+ /* Maximum number of mounts in a mount namespace */
+ unsigned int sysctl_mount_max __read_mostly = 100000;
+ 
