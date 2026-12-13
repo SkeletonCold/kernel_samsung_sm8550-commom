@@ -171,3 +171,8 @@ build.log
 KernelSU/
 susfs4ksu/
 KernelSU-Next/
+
+
+# GitHub Actions workflow (the generic '.*' rule would hide it)
+!.github/
+!.github/workflows/
