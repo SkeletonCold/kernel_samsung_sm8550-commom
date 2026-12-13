@@ -2,3 +2,7 @@
 *.h   diff=cpp
 *.dtsi diff=dts
 *.dts  diff=dts
+*.sh   text eol=lf
+*.diff text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
