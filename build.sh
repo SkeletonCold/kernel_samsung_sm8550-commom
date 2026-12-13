@@ -109,6 +109,10 @@ SUKI_CHECKOUT_HASH="${SUKI_CHECKOUT_HASH:-}"   # Specific commit/tag after cloni
 ENABLE_KPM="${ENABLE_KPM:-0}"                  # Build Nova's in-tree KPM support (CONFIG_KPM)
 # LTO mode: full (GKI default) | thin (much lower memory/time) | none
 LTO_MODE="${LTO_MODE:-full}"
+# CFI: on (default) | off (diagnostic; ThinLTO+CFI can bootloop on some trees)
+CFI_MODE="${CFI_MODE:-on}"
+# Debug info: full (default) | none (much lower Full-LTO link memory)
+DEBUG_INFO_MODE="${DEBUG_INFO_MODE:-full}"
 
 ## Legacy external KernelSU binary patch (only for old SukiSU-Ultra trees).
 PATCH_KPM="${PATCH_KPM:-0}"                    # 1 = run patch_linux on Image (NOT for Nova)
@@ -600,6 +604,17 @@ build_kernel() {
             exit 1
             ;;
     esac
+
+    if [[ "$CFI_MODE" == "off" ]]; then
+        echo -e "${yellow}CFI: disabled${nocol}"
+        ./scripts/config --file "arch/${ARCH}/configs/${KERNEL_DEFCONFIG}" --disable CFI_CLANG
+    fi
+
+    if [[ "$DEBUG_INFO_MODE" == "none" ]]; then
+        echo -e "${yellow}Debug info: none (lower Full-LTO memory; BTF disabled)${nocol}"
+        ./scripts/config --file "arch/${ARCH}/configs/${KERNEL_DEFCONFIG}" \
+            --enable DEBUG_INFO_NONE --disable DEBUG_INFO --disable DEBUG_INFO_BTF --disable DEBUG_INFO_BTF_MODULES
+    fi
 
     echo -e "$blue***********************************************"
     echo "       NOW MAKING _defconfig : $KERNEL_DEFCONFIG        "
