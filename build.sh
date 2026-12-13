@@ -107,6 +107,8 @@ SUKI_REPO="${SUKI_REPO:-https://github.com/SukiSU-Nova/SukiSU-Nova.git}"
 SUKI_BRANCH="${SUKI_BRANCH:-}"
 SUKI_CHECKOUT_HASH="${SUKI_CHECKOUT_HASH:-}"   # Specific commit/tag after cloning
 ENABLE_KPM="${ENABLE_KPM:-0}"                  # Build Nova's in-tree KPM support (CONFIG_KPM)
+# LTO mode: full (GKI default) | thin (much lower memory/time) | none
+LTO_MODE="${LTO_MODE:-full}"
 
 ## Legacy external KernelSU binary patch (only for old SukiSU-Ultra trees).
 PATCH_KPM="${PATCH_KPM:-0}"                    # 1 = run patch_linux on Image (NOT for Nova)
@@ -573,6 +575,32 @@ build_kernel() {
 
     #-----------------------Defconfig stuff-----------------------------------
     echo -e "$yellow**** Kernel defconfig is set to $KERNEL_DEFCONFIG ****$nocol"
+
+    # LTO choice.  Full LTO is the GKI default but its vmlinux link can use
+    # more than 16 GB on a 4-core GitHub runner; ThinLTO is a supported
+    # Android option (CFI still works) and uses far less memory/time.
+    case "${LTO_MODE:-full}" in
+        full)
+            echo -e "${blue}LTO mode: full${nocol}"
+            ./scripts/config --file "arch/${ARCH}/configs/${KERNEL_DEFCONFIG}" \
+                --enable LTO --enable LTO_CLANG --enable LTO_CLANG_FULL --disable LTO_CLANG_THIN
+            ;;
+        thin)
+            echo -e "${blue}LTO mode: thin${nocol}"
+            ./scripts/config --file "arch/${ARCH}/configs/${KERNEL_DEFCONFIG}" \
+                --enable LTO --enable LTO_CLANG --enable LTO_CLANG_THIN --disable LTO_CLANG_FULL
+            ;;
+        none)
+            echo -e "${yellow}LTO mode: none (CFI will be disabled by Kconfig)${nocol}"
+            ./scripts/config --file "arch/${ARCH}/configs/${KERNEL_DEFCONFIG}" \
+                --enable LTO_NONE --disable LTO_CLANG_FULL --disable LTO_CLANG_THIN --disable LTO_CLANG
+            ;;
+        *)
+            echo -e "${red}Error:${nocol} invalid LTO_MODE='${LTO_MODE}' (expected full, thin or none)." >&2
+            exit 1
+            ;;
+    esac
+
     echo -e "$blue***********************************************"
     echo "       NOW MAKING _defconfig : $KERNEL_DEFCONFIG        "
     echo -e "***********************************************$nocol"
@@ -589,8 +617,13 @@ build_kernel() {
     echo "         NOW COMPILING KERNEL!                  "
     echo -e "***********************************************$nocol"
 
+    # Build only the boot image kernel (vmlinux + Image/Image.gz).  The
+    # default "all" target also builds every external module and dtbs,
+    # which are not packaged into the AnyKernel3 zip and only waste CI
+    # time.  The vendor modules in the ROM are unaffected by this.
     make \
         "${MAKE_FLAGS[@]}" \
+        "${ARTIFACT}" \
         "-j$(nproc)" \
         2>&1 | tee -a build.log   # append to the same log
     echo #blank line
