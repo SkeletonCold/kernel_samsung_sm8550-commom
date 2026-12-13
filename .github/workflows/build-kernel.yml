@@ -61,14 +61,22 @@ jobs:
           echo "After:"
           df -h /
 
-      - name: Add swap space
+      - name: Try to add swap (best effort)
         run: |
-          sudo rm -f /swapfile
-          sudo fallocate -l 8G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=8192
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile || echo "swapon failed, continuing without swap"
-          free -h
+          set +e
+          echo "Memory before:"; free -h
+          SWAPDIR=""
+          for d in /mnt /home/runner /var/tmp; do
+            if [ -d "$d" ] && [ -w "$d" ]; then SWAPDIR="$d"; break; fi
+          done
+          SWAPFILE="${SWAPDIR:-/home/runner}/swapfile"
+          echo "Using $SWAPFILE"
+          sudo rm -f "$SWAPFILE"
+          sudo fallocate -l 8G "$SWAPFILE" || sudo dd if=/dev/zero of="$SWAPFILE" bs=1M count=8192
+          sudo chmod 600 "$SWAPFILE"
+          sudo mkswap "$SWAPFILE"
+          sudo swapon "$SWAPFILE" || echo "swapon unavailable, continuing without swap"
+          echo "Memory after:"; free -h
           df -h /
 
       - name: Install build dependencies
