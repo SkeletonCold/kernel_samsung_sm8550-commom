@@ -411,6 +411,7 @@ error_handler() {
 
     # Yellow explanatory text
     echo -e "${yellow}It looks like the build script exited early."
+    echo -e "The compile error above is the real cause; the commands below are only cleanup helpers."
     echo -e "To clean your tree, run one of the following commands to undo KernelSU/Next/SUKISU changes:${nocol}"
     echo
 
@@ -809,6 +810,27 @@ SUSFS_Patch() {
     log_section "Applying SUSFS kernel patches"
     local patch_ok=1
     patch -p1 --fuzz=3 < "susfs4ksu/kernel_patches/${susfs_patch}" || patch_ok=0
+
+    # with --fuzz=3 the 6-line copy_mnt_ns() hunk has no context lines left,
+    # so patch(1) can insert "copy_flags |= CL_COPY_MNT_NS" into the wrong
+    # function (copy_mount_options) on Samsung's fs/namespace.c.  Remove
+    # every copy of the block and insert it at the real copy_flags block.
+    if [ -f fs/namespace.c ]; then
+        perl -0pi -e 's/\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tcopy_flags \|= CL_COPY_MNT_NS;\n#endif \/\/ #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n//g' fs/namespace.c
+        perl -0pi -e 's/\tcopy_flags \|= CL_SHARED_TO_SLAVE;\n/\tcopy_flags |= CL_SHARED_TO_SLAVE;\n#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n\tcopy_flags |= CL_COPY_MNT_NS;\n#endif \/\/ #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT\n/' fs/namespace.c
+
+        local cf_count
+        cf_count=$(grep -c 'copy_flags |= CL_COPY_MNT_NS' fs/namespace.c || true)
+        if [[ "$cf_count" != "1" ]]; then
+            echo -e "${red}Error:${nocol} failed to place CL_COPY_MNT_NS in copy_mnt_ns() (count=$cf_count)." >&2
+            exit 1
+        fi
+        if awk '/static void \*copy_mount_options/,/^}/' fs/namespace.c | grep -q 'copy_flags'; then
+            echo -e "${red}Error:${nocol} copy_mount_options() still references copy_flags." >&2
+            exit 1
+        fi
+        echo -e "${green}CL_COPY_MNT_NS placed in copy_mnt_ns().${nocol}"
+    fi
 
     # Samsung's kalama fs/namespace.c carries <linux/fslog.h> and the
     # CONFIG_KDP_NS block, so the GKI hunk for the include area does not
