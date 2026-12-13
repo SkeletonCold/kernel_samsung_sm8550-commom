@@ -829,8 +829,11 @@ SUSFS_Patch() {
     # 1.5) Optional checkout (needs the full history of the branch)
     if [[ -n "$SUSFS_CHECKOUT_HASH" ]]; then
         echo -e "${blue}Checking out susfs4ksu ${SUSFS_CHECKOUT_HASH} ...${nocol}"
-        ( cd susfs4ksu && git fetch --depth 1 origin "$SUSFS_CHECKOUT_HASH" && git checkout --detach "$SUSFS_CHECKOUT_HASH" ) \
-            || { echo -e "${red}[SUSFS] Checkout $SUSFS_CHECKOUT_HASH failed${nocol}"; exit 1; }
+        if ! ( cd susfs4ksu && git fetch --depth 1 origin "$SUSFS_CHECKOUT_HASH" && git checkout --detach "$SUSFS_CHECKOUT_HASH" ); then
+            echo -e "${yellow}Shallow fetch of the commit failed, fetching full history ...${nocol}"
+            ( cd susfs4ksu && git fetch --unshallow && git checkout --detach "$SUSFS_CHECKOUT_HASH" ) \
+                || { echo -e "${red}[SUSFS] Checkout $SUSFS_CHECKOUT_HASH failed${nocol}"; exit 1; }
+        fi
         cd "$KERNELDIR" || exit 1
     fi
 
