@@ -11,6 +11,11 @@ on:
         options:
           - builtin-new
           - main
+      enable_sukisu:
+        description: "Build SukiSU-Nova (disable for a stock-kernel control build)"
+        required: true
+        default: true
+        type: boolean
       enable_kpm:
         description: "Build SukiSU-Nova in-tree KPM support (CONFIG_KPM=y)"
         required: true
@@ -135,14 +140,25 @@ jobs:
             lto="thin"
           fi
 
+          suki_input="${{ github.event.inputs.enable_sukisu }}"
+          if [ "$suki_input" = "false" ]; then
+            suki=0
+            susfs=0
+            kpm=0
+          else
+            suki=1
+          fi
+
           {
             echo "SUKI_BRANCH=$branch"
+            echo "ENABLE_SUKISU=$suki"
             echo "PATCH_SUSFS=$susfs"
             echo "SUSFS_CHECKOUT_HASH=$susfs_commit"
             echo "ENABLE_KPM=$kpm"
             echo "LTO_MODE=$lto"
           } >> "$GITHUB_ENV"
 
+          echo "SukiSU-Nova       : $suki"
           echo "SukiSU-Nova branch : $branch"
           echo "SUSFS              : $susfs"
           echo "SUSFS commit       : ${susfs_commit:-<branch head>}"
@@ -152,7 +168,6 @@ jobs:
       - name: Build kernel
         timeout-minutes: 300
         env:
-          ENABLE_SUKISU: "1"
           ENABLE_KSU: "0"
           ENABLE_KSU_NEXT: "0"
           ENABLE_APATCH: "0"
