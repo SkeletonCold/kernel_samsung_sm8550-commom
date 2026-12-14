@@ -52,6 +52,14 @@ on:
         options:
           - full
           - none
+      build_target:
+        description: "Make target: Image.gz (kernel only) or all (upstream default)"
+        required: true
+        default: Image.gz
+        type: choice
+        options:
+          - Image.gz
+          - all
       susfs_commit:
         description: "Optional susfs4ksu commit SHA (empty = branch head)"
         required: false
@@ -165,6 +173,11 @@ jobs:
             dbg="full"
           fi
 
+          target="${{ github.event.inputs.build_target }}"
+          if [ -z "$target" ]; then
+            target="Image.gz"
+          fi
+
           suki_input="${{ github.event.inputs.enable_sukisu }}"
           if [ "$suki_input" = "false" ]; then
             suki=0
@@ -183,6 +196,7 @@ jobs:
             echo "LTO_MODE=$lto"
             echo "CFI_MODE=$cfi_mode"
             echo "DEBUG_INFO_MODE=$dbg"
+            echo "BUILD_TARGET=$target"
           } >> "$GITHUB_ENV"
 
           echo "SukiSU-Nova       : $suki"
@@ -193,6 +207,7 @@ jobs:
           echo "LTO                : $lto"
           echo "CFI                : $cfi_mode"
           echo "Debug info         : $dbg"
+          echo "Make target        : $target"
 
       - name: Build kernel
         timeout-minutes: 300
