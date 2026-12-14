@@ -71,6 +71,10 @@ MAKE_FLAGS=( \
 # ---------------------------------------------------------------------------- #
 
 ARTIFACT="Image.gz"      # Final kernel artifact filename
+# Make target: Image.gz (only the boot kernel) or all (upstream's default,
+# also builds modules/dtbs). "all" is the exact target the upstream working
+# release used, if Image.gz-only turns out to behave differently.
+BUILD_TARGET="${BUILD_TARGET:-$ARTIFACT}"
 BUILD_MODULES="${BUILD_MODULES:-n}"        # Build modules? (y = yes, n = no)
 ENABLE_BREAKPOINTS="${ENABLE_BREAKPOINTS:-0}"     # Enable script breakpoints for manual steps verification (1 = on, 0 = off)
 
@@ -263,13 +267,10 @@ setup_env(){
 
     export ARCH=arm64
     export SUBARCH=ARM64
-    export CROSS_COMPILE=aarch64-linux-gnu-
-    export CLANG_TRIPLE=aarch64-linux-gnu-
-    export CC="$CLANG_DIR/bin/clang"
-    export TARGET_SOC=kalama
-    export LD=ld.lld
-    export LLVM=1
-    export LLVM_IAS=1
+    # Keep the environment identical to the upstream working build:
+    # CROSS_COMPILE / CLANG_TRIPLE / TARGET_SOC were not set there, and
+    # overriding them can change the clang target on this tree.
+    # CC/LD/LLVM are passed through MAKE_FLAGS below.
 
     echo -e "${green}Environment set up done!${nocol}"
 }
@@ -616,6 +617,15 @@ build_kernel() {
             --enable DEBUG_INFO_NONE --disable DEBUG_INFO --disable DEBUG_INFO_BTF --disable DEBUG_INFO_BTF_MODULES
     fi
 
+    # Samsung Knox kernel protections.  gki_defconfig already has UH/FIVE
+    # unset, which keeps RKP/KDP/PROCA off, but make it explicit so the
+    # stock control and the Nova build can never accidentally re-enable
+    # them (gki_defconfig-stock does enable UH/FIVE/RKP/KDP/PROCA).
+    for opt in UH RKP KDP KDP_CRED KDP_NS FIVE PROCA SECURITY_DEFEX KNOX_NCM
+    do
+        ./scripts/config --file "arch/${ARCH}/configs/${KERNEL_DEFCONFIG}" --disable "$opt"
+    done
+
     echo -e "$blue***********************************************"
     echo "       NOW MAKING _defconfig : $KERNEL_DEFCONFIG        "
     echo -e "***********************************************$nocol"
@@ -638,7 +648,7 @@ build_kernel() {
     # time.  The vendor modules in the ROM are unaffected by this.
     make \
         "${MAKE_FLAGS[@]}" \
-        "${ARTIFACT}" \
+        "${BUILD_TARGET}" \
         "-j$(nproc)" \
         2>&1 | tee -a build.log   # append to the same log
     echo #blank line
