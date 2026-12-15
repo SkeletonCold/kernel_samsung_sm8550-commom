@@ -185,7 +185,7 @@ struct dma_fence_array *dma_fence_array_create(int num_fences,
 	struct dma_fence_array *array;
 	size_t size = sizeof(*array);
 
-	WARN_ON(!num_fences || !fences);
+	WARN_ON_ONCE(!num_fences || !fences);
 
 	/* Allocate the callback structures behind the array. */
 	size += num_fences * sizeof(struct dma_fence_array_cb);
